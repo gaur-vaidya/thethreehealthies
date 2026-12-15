@@ -197,6 +197,13 @@ h2{font-size:20px;font-weight:800;margin-bottom:14px;}
 .vxp{font-size:26px;font-weight:800;background:rgba(255,255,255,.2);border-radius:12px;padding:10px 20px;margin-bottom:22px;display:block;}
 .vbtn{background:#fff;color:#ea580c;border:none;border-radius:14px;padding:14px 28px;font-size:18px;font-weight:800;cursor:pointer;width:100%;}
 
+/* MESSI OVERLAY */
+#messi-ov{display:none;position:fixed;inset:0;z-index:300;background:linear-gradient(135deg,#4f86c6,#1a4f8a,#0d2f5c);align-items:center;justify-content:center;text-align:center;color:#fff;padding:24px;}
+#messi-ov.on{display:flex;}
+.mc-ball{font-size:80px;display:block;margin-bottom:12px;animation:ballbounce 0.8s ease-in-out infinite;}
+@keyframes ballbounce{0%,100%{transform:translateY(0) rotate(0deg);}50%{transform:translateY(-18px) rotate(20deg);}}
+.mbadge{background:linear-gradient(135deg,#1d4ed8,#1e40af);color:#fff;border-radius:8px;padding:3px 8px;font-size:11px;font-weight:700;display:inline-block;margin-top:4px;}
+
 /* TOAST */
 #toast{position:fixed;bottom:84px;left:50%;transform:translateX(-50%) translateY(8px);background:#1e293b;color:#fff;padding:9px 18px;border-radius:24px;font-size:13px;font-weight:600;opacity:0;transition:all .25s;z-index:400;white-space:nowrap;max-width:90vw;text-align:center;}
 #toast.on{opacity:1;transform:translateX(-50%) translateY(0);}
@@ -265,6 +272,19 @@ h2{font-size:20px;font-weight:800;margin-bottom:14px;}
   </div>
 </div>
 
+<!-- Messi Mode overlay -->
+<div id="messi-ov">
+  <div class="vc">
+    <span class="mc-ball">⚽</span>
+    <div class="vt">MESSI MODE</div>
+    <div class="vt">ACTIVATED!</div>
+    <div class="vwho" id="m-who"></div>
+    <div class="vsub">The GOAT approves!<br>Egg protein + clean eating = champion fuel! 🏆</div>
+    <span class="vxp">+50 XP Bonus! ⭐</span>
+    <button class="vbtn" style="color:#1a4f8a;" onclick="closeMessi()">¡Vamos! 🌟</button>
+  </div>
+</div>
+
 <!-- Virat Mode overlay -->
 <div id="virat-ov">
   <div class="vc">
@@ -316,6 +336,7 @@ const MISSIONS = [
   {id:'healthyBreakfast',emoji:'🌅',name:'Healthy Breakfast',xp:20},
   {id:'homemadeMeal',    emoji:'🍳',name:'Homemade Meal',    xp:15},
   {id:'healthySnack',    emoji:'🥜',name:'Healthy Snack',    xp:10},
+  {id:'egg',             emoji:'🥚',name:'Egg / Egg Prep',   xp:10},
   {id:'salad',           emoji:'🥗',name:'Salad',            xp:15},
   {id:'rainbowPlate',    emoji:'🌈',name:'Rainbow Plate',    xp:25},
   {id:'noJunkFood',      emoji:'🚫',name:'No Junk Food',     xp:20},
@@ -407,6 +428,7 @@ const LEVELS = [
 ];
 
 const VIRAT_XP = 50;
+const MESSI_XP = 50;
 const ND_BONUS = 5;
 
 // ── State ─────────────────────────────────────────────────────────────────────
@@ -416,6 +438,7 @@ let who = 'Dad';
 let activeCat = null;
 let lbPeriod = 'weekly';
 let _wt = null;
+let _pendingMessi = null;
 let histY = new Date().getFullYear();
 let histM = new Date().getMonth();
 
@@ -448,7 +471,7 @@ function mkLog(date,m){
     cache.logs[date][m]={
       cats:Object.fromEntries(CATS.map(c=>[c.id,{logged:false,foods:[],xp:0}])),
       msns:Object.fromEntries(MISSIONS.map(ms=>[ms.id,false])),
-      totalXP:0, virat:false, viratAwarded:false,
+      totalXP:0, virat:false, viratAwarded:false, messi:false, messiAwarded:false,
     };
   }
   return cache.logs[date][m];
@@ -458,7 +481,7 @@ function getSt(m){
   if(!cache.stats)cache.stats={};
   if(!cache.stats[m]) cache.stats[m]={
     totalXP:0,weeklyXP:0,monthlyXP:0,streak:0,longestStreak:0,
-    lastStreakDate:null,earnedBadges:[],viratCount:0,level:1,
+    lastStreakDate:null,earnedBadges:[],viratCount:0,messiCount:0,level:1,
     wkStart:wkStart(),moStart:moStart(),
   };
   return cache.stats[m];
@@ -512,6 +535,13 @@ function viratMode(log){
          log.msns.noJunkFood && log.msns.noSugaryDrinks;
 }
 
+function messiMode(log){
+  return log.cats.fruits.logged && log.cats.greenVeg.logged &&
+         log.cats.protein.logged && log.cats.water.logged &&
+         log.msns.egg &&
+         log.msns.noJunkFood && log.msns.noSugaryDrinks;
+}
+
 function checkBadges(m){
   const s=getSt(m); const logs=cache.logs||{}; const newB=[];
   const dates=Object.keys(logs).sort().reverse();
@@ -562,6 +592,16 @@ function applyLog(catId,foodName,xp){
     s.totalXP+=VIRAT_XP; s.weeklyXP+=VIRAT_XP; s.monthlyXP+=VIRAT_XP;
     s.viratCount++; s.level=getLevel(s.totalXP).l;
     setTimeout(()=>showVirat(who),500);
+  }
+  if(!log.messiAwarded&&messiMode(log)){
+    log.messi=true; log.messiAwarded=true;
+    log.totalXP+=MESSI_XP; const sm=getSt(who);
+    sm.totalXP+=MESSI_XP; sm.weeklyXP+=MESSI_XP; sm.monthlyXP+=MESSI_XP;
+    sm.messiCount++; sm.level=getLevel(sm.totalXP).l;
+    setTimeout(()=>{
+      if(document.getElementById('virat-ov').classList.contains('on')){_pendingMessi=who;}
+      else{showMessi(who);}
+    },500);
   }
   const nb=checkBadges(who);
   if(nb.length) setTimeout(()=>nb.forEach(b=>toast(`🎖️ Badge Unlocked: ${b.name}!`)),900);
@@ -724,6 +764,16 @@ function toggleMsn(msnId){
       s.viratCount++; s.level=getLevel(s.totalXP).l;
       setTimeout(()=>showVirat(who),500);
     }
+    if(!log.messiAwarded&&messiMode(log)){
+      log.messi=true; log.messiAwarded=true;
+      log.totalXP+=MESSI_XP; const sm=getSt(who);
+      sm.totalXP+=MESSI_XP; sm.weeklyXP+=MESSI_XP; sm.monthlyXP+=MESSI_XP;
+      sm.messiCount++; sm.level=getLevel(sm.totalXP).l;
+      setTimeout(()=>{
+        if(document.getElementById('virat-ov').classList.contains('on')){_pendingMessi=who;}
+        else{showMessi(who);}
+      },500);
+    }
     const nb=checkBadges(who); if(nb.length) setTimeout(()=>nb.forEach(b=>toast(`🎖️ ${b.name} badge unlocked!`)),900);
   }
   writeCache(); renderAll();
@@ -735,7 +785,16 @@ function showVirat(m){
   document.getElementById('virat-ov').classList.add('on');
   spawnConfetti();
 }
-function closeVirat(){ document.getElementById('virat-ov').classList.remove('on'); }
+function closeVirat(){
+  document.getElementById('virat-ov').classList.remove('on');
+  if(_pendingMessi){const m=_pendingMessi;_pendingMessi=null;setTimeout(()=>showMessi(m),400);}
+}
+function showMessi(m){
+  document.getElementById('m-who').textContent=`${ICONS[m]} ${m}`;
+  document.getElementById('messi-ov').classList.add('on');
+  spawnConfetti();
+}
+function closeMessi(){ document.getElementById('messi-ov').classList.remove('on'); }
 function spawnConfetti(){
   const cols=['#16a34a','#ea580c','#fbbf24','#3b82f6','#ec4899','#8b5cf6'];
   for(let i=0;i<70;i++){
@@ -808,7 +867,7 @@ function renderToday(){
   MEMBERS.forEach(m=>{
     checkStreakBreak(m);
     const log=getLog(d,m); const s=getSt(m);
-    const xp=log?.totalXP||0; const virat=log?.virat||false;
+    const xp=log?.totalXP||0; const virat=log?.virat||false; const messi=log?.messi||false;
     const streak=s.streak||0; const lv=getLevel(s.totalXP);
     const catDots=CATS.map(c=>`<span class="cd${log?.cats[c.id]?.logged?' on':''}" title="${c.label}">${c.emoji}</span>`).join('');
     const loggedN=CATS.filter(c=>log?.cats[c.id]?.logged).length;
@@ -825,6 +884,7 @@ function renderToday(){
           <div class="mt-xpval">${xp}</div>
           <div class="mt-xplbl">XP today</div>
           ${virat?'<span class="vbadge">🔥 VIRAT MODE</span>':''}
+          ${messi?'<span class="mbadge">⚽ MESSI MODE</span>':''}
         </div>
       </div>
       <div class="cat-dots">${catDots}</div>
@@ -877,7 +937,7 @@ function renderLog(){
     </div>`;
   });
 
-  const vm=log?.virat;
+  const vm=log?.virat; const mm=log?.messi;
   h+=`</div>
   <div class="card" style="background:${vm?'linear-gradient(135deg,#fff7ed,#fef3c7)':'#f8fafc'};border-color:${vm?'#fdba74':'var(--border)'}">
     <div style="display:flex;align-items:center;gap:10px;">
@@ -888,6 +948,19 @@ function renderLog(){
         </div>
         <div style="font-size:12px;color:var(--muted);margin-top:2px;">
           ${vm?`${ICONS[who]} ${who} crushed it today! +50 XP earned`:'Fruit + Green Veg + Protein + Nuts &amp; Seeds + Water + No Junk + No Sugary Drinks'}
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="card" style="background:${mm?'linear-gradient(135deg,#eff6ff,#dbeafe)':'#f8fafc'};border-color:${mm?'#93c5fd':'var(--border)'}">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <span style="font-size:32px">⚽</span>
+      <div>
+        <div style="font-weight:800;font-size:15px;color:${mm?'#1d4ed8':'var(--muted)'}">
+          ${mm?'MESSI MODE ACTIVATED!':'Messi Mode'}
+        </div>
+        <div style="font-size:12px;color:var(--muted);margin-top:2px;">
+          ${mm?`${ICONS[who]} ${who} ate like a GOAT! +50 XP earned`:'Fruit + Green Veg + Protein + Water + Egg / Egg Prep + No Junk + No Sugary Drinks'}
         </div>
       </div>
     </div>
@@ -923,7 +996,7 @@ function renderBoard(){
       <div class="lb-icon">${ICONS[m]}</div>
       <div class="lb-info">
         <div class="lb-name">${m}</div>
-        <div class="lb-detail">Lv${lv.l} ${lv.name} · 🔥 ${s.streak||0}d · 🔥 ${s.viratCount||0} Virat</div>
+        <div class="lb-detail">Lv${lv.l} ${lv.name} · 🔥 ${s.streak||0}d · 🔥 ${s.viratCount||0} Virat · ⚽ ${s.messiCount||0} Messi</div>
       </div>
       <div class="lb-xp">
         <div class="lb-xpv">${xp||0}</div>
