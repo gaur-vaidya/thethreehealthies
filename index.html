@@ -537,7 +537,7 @@ function viratMode(log){
 
 function messiMode(log){
   return log.cats.fruits.logged && log.cats.greenVeg.logged &&
-         log.cats.protein.logged && log.cats.water.logged &&
+         log.cats.water.logged &&
          log.msns.egg &&
          log.msns.noJunkFood && log.msns.noSugaryDrinks;
 }
@@ -960,7 +960,7 @@ function renderLog(){
           ${mm?'MESSI MODE ACTIVATED!':'Messi Mode'}
         </div>
         <div style="font-size:12px;color:var(--muted);margin-top:2px;">
-          ${mm?`${ICONS[who]} ${who} ate like a GOAT! +50 XP earned`:'Fruit + Green Veg + Protein + Water + Egg / Egg Prep + No Junk + No Sugary Drinks'}
+          ${mm?`${ICONS[who]} ${who} ate like a GOAT! +50 XP earned`:'Fruit + Green Veg + Water + Egg / Egg Prep + No Junk + No Sugary Drinks'}
         </div>
       </div>
     </div>
