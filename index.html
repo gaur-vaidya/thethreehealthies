@@ -221,6 +221,16 @@ h2{font-size:20px;font-weight:800;margin-bottom:4px;}
 .cal-day.xp4{background:#16a34a;}
 .cal-day.xp4 .cd-num,.cal-day.xp4 .cd-xp{color:#fff;}
 .cal-day.today-cell{outline:2px solid var(--green);outline-offset:-2px;}
+.cal-day.has-data{cursor:pointer;}
+.cal-day.has-data:active{transform:scale(.92);}
+.cal-day.cal-selected{outline:2px solid #dc2626;outline-offset:-2px;}
+.erase-panel{background:#fff5f5;border:1.5px solid #fca5a5;border-radius:12px;padding:13px 14px;margin-top:12px;}
+.erase-panel-title{font-size:14px;font-weight:800;color:#dc2626;margin-bottom:4px;}
+.erase-panel-info{font-size:12px;color:var(--muted);margin-bottom:10px;line-height:1.5;}
+.erase-btns{display:flex;gap:8px;}
+.erase-btn{flex:1;padding:9px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;border:none;}
+.erase-btn.confirm{background:#dc2626;color:#fff;}
+.erase-btn.cancel{background:#e2e8f0;color:var(--text);}
 
 /* FOOD OVERLAY */
 #food-ov{display:none;position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.5);align-items:flex-end;}
@@ -497,6 +507,7 @@ let histM = new Date().getMonth();
 let expandedMember = null;
 let profileTab = 'badges';
 let msnOpen = false;
+let selectedCalDay = null;
 
 // ── LocalStorage ──────────────────────────────────────────────────────────────
 function lsLoad(){ try{return JSON.parse(localStorage.getItem(SK)||'{}')}catch{return{}} }
@@ -1200,6 +1211,69 @@ function renderBadgesSection(m){
   return h;
 }
 
+function recomputeStats(m){
+  const logs=cache.logs||{};
+  const dates=Object.keys(logs).sort();
+  const now=new Date();
+  const dy=now.getDay();
+  const wkD=new Date(now); wkD.setDate(now.getDate()-dy+(dy===0?-6:1));
+  const wkStart=wkD.toISOString().split('T')[0];
+  const moStart=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-01`;
+  const ydayD=new Date(now); ydayD.setDate(now.getDate()-1);
+  const yday=ydayD.toISOString().split('T')[0];
+  let totalXP=0,weeklyXP=0,monthlyXP=0,viratCount=0,messiCount=0;
+  const streakDates=[];
+  dates.forEach(d=>{
+    const log=logs[d]?.[m]; if(!log) return;
+    totalXP+=log.totalXP||0;
+    if(d>=wkStart) weeklyXP+=log.totalXP||0;
+    if(d>=moStart) monthlyXP+=log.totalXP||0;
+    if(log.virat) viratCount++;
+    if(log.messi) messiCount++;
+    if(log.cats?.fruits?.logged&&log.cats?.protein?.logged&&
+       (log.cats?.greenVeg?.logged||log.cats?.otherVeg?.logged)&&
+       log.cats?.water?.logged) streakDates.push(d);
+  });
+  let streak=0,longestStreak=0,lastStreakDate=null;
+  if(streakDates.length){
+    let cur=1;
+    for(let i=1;i<streakDates.length;i++){
+      const diff=Math.round((new Date(streakDates[i])-new Date(streakDates[i-1]))/86400000);
+      cur=diff===1?cur+1:1; longestStreak=Math.max(longestStreak,cur);
+    }
+    longestStreak=Math.max(longestStreak,1);
+    lastStreakDate=streakDates[streakDates.length-1];
+    let cs=1;
+    for(let i=streakDates.length-2;i>=0;i--){
+      const diff=Math.round((new Date(streakDates[i+1])-new Date(streakDates[i]))/86400000);
+      if(diff===1) cs++; else break;
+    }
+    streak=lastStreakDate>=yday?cs:0;
+  }
+  const s=getSt(m);
+  s.totalXP=totalXP; s.weeklyXP=weeklyXP; s.monthlyXP=monthlyXP;
+  s.streak=streak; s.longestStreak=longestStreak; s.lastStreakDate=lastStreakDate;
+  s.viratCount=viratCount; s.messiCount=messiCount;
+  s.level=getLevel(totalXP).l; s.wkStart=wkStart; s.moStart=moStart;
+}
+
+function selectCalDay(ds){
+  selectedCalDay=selectedCalDay===ds?null:ds;
+  renderProfile();
+}
+
+function eraseDay(dateStr){
+  if(!cache.logs?.[dateStr]?.[who]) return;
+  delete cache.logs[dateStr][who];
+  if(Object.keys(cache.logs[dateStr]).length===0) delete cache.logs[dateStr];
+  recomputeStats(who);
+  selectedCalDay=null;
+  writeCache();
+  const label=new Date(dateStr+'T12:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short'});
+  toast(`✓ ${who}'s data for ${label} erased`);
+  renderAll();
+}
+
 function renderHistSection(){
   const todayStr=today();
   const nowY=new Date().getFullYear(), nowM=new Date().getMonth();
@@ -1224,9 +1298,13 @@ function renderHistSection(){
     const xp=cache.logs?.[ds]?.[who]?.totalXP||0;
     const virat=cache.logs?.[ds]?.[who]?.virat||false;
     const messi=cache.logs?.[ds]?.[who]?.messi||false;
+    const isSelected=selectedCalDay===ds;
+    const clickable=xp>0&&!isFuture;
     let cls=isFuture?'future':xp>=131?'xp4':xp>=81?'xp3':xp>=41?'xp2':xp>0?'xp1':'';
     if(isToday) cls+=' today-cell';
-    h+=`<div class="cal-day ${cls}">
+    if(clickable) cls+=' has-data';
+    if(isSelected) cls+=' cal-selected';
+    h+=`<div class="cal-day ${cls}"${clickable?` onclick="selectCalDay('${ds}')"`:''}>
       <span class="cd-num">${d}</span>
       ${xp>0?`<span class="cd-xp">${xp}</span>`:''}
       ${virat?`<span class="cd-fire">🔥</span>`:''}
@@ -1234,14 +1312,30 @@ function renderHistSection(){
     </div>`;
   }
   h+=`</div>`;
+  if(selectedCalDay){
+    const selLog=cache.logs?.[selectedCalDay]?.[who];
+    if(selLog){
+      const selDate=new Date(selectedCalDay+'T12:00:00').toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'});
+      const catsLogged=Object.values(selLog.cats||{}).filter(c=>c.logged).length;
+      const msnsLogged=Object.values(selLog.msns||{}).filter(Boolean).length;
+      h+=`<div class="erase-panel">
+        <div class="erase-panel-title">🗑️ Erase ${who}'s data for ${selDate}?</div>
+        <div class="erase-panel-info">${selLog.totalXP||0} XP · ${catsLogged}/8 categories · ${msnsLogged} missions${selLog.virat?' · 🔥 Virat':''}${selLog.messi?' · ⚽ Messi':''}</div>
+        <div class="erase-btns">
+          <button class="erase-btn confirm" onclick="eraseDay('${selectedCalDay}')">Erase</button>
+          <button class="erase-btn cancel" onclick="selectCalDay('${selectedCalDay}')">Cancel</button>
+        </div>
+      </div>`;
+    }
+  }
   return h;
 }
 
-function calPrev(){if(histM===0){histY--;histM=11;}else{histM--;}renderProfile();}
+function calPrev(){selectedCalDay=null;if(histM===0){histY--;histM=11;}else{histM--;}renderProfile();}
 function calNext(){
   const now=new Date();
   if(histY<now.getFullYear()||(histY===now.getFullYear()&&histM<now.getMonth())){
-    if(histM===11){histY++;histM=0;}else{histM++;}renderProfile();
+    selectedCalDay=null;if(histM===11){histY++;histM=0;}else{histM++;}renderProfile();
   }
 }
 
@@ -1263,7 +1357,7 @@ function go(page){
 }
 
 function setWho(m){
-  who=m; lsSet('who',m);
+  who=m; lsSet('who',m); selectedCalDay=null;
   const pg=document.querySelector('.page.on')?.id?.replace('pg-','');
   if(pg==='profile') renderProfile(); else renderLog();
 }
