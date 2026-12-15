@@ -712,8 +712,8 @@ function closeFoodOv(){
 // ── Bonus overlay ─────────────────────────────────────────────────────────────
 function openBonusOv(m){
   who=m; lsSet('who',m);
-  renderBonusOv();
   document.getElementById('bonus-ov').classList.add('on');
+  renderBonusOv();
 }
 function closeBonusOv(){
   document.getElementById('bonus-ov').classList.remove('on');
