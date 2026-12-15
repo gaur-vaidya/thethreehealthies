@@ -1175,11 +1175,17 @@ function renderLog(){
 function toggleMsnSection(){ msnOpen=!msnOpen; renderLog(); }
 
 // ── Render: Board ─────────────────────────────────────────────────────────────
+function countModeFromLogs(m,flag){
+  return Object.values(cache.logs||{}).filter(day=>day[m]?.[flag]).length;
+}
+
 function renderBoard(){
   const ranked=[...MEMBERS].map(m=>{
     const s=getSt(m);
     const xp=lbPeriod==='weekly'?s.weeklyXP:lbPeriod==='monthly'?s.monthlyXP:s.totalXP;
-    return {m,s,xp};
+    const viratCount=countModeFromLogs(m,'virat');
+    const messiCount=countModeFromLogs(m,'messi');
+    return {m,s,xp,viratCount,messiCount};
   }).sort((a,b)=>b.xp-a.xp);
 
   const maxXP=Math.max(...ranked.map(r=>r.xp),1);
@@ -1193,7 +1199,7 @@ function renderBoard(){
     ).join('')}
   </div>`;
 
-  ranked.forEach(({m,s,xp},i)=>{
+  ranked.forEach(({m,s,xp,viratCount,messiCount},i)=>{
     const lv=getLevel(s.totalXP);
     const barPct=Math.round((xp/maxXP)*100);
     h+=`<div class="lb-row ${cls[i]||''}">
@@ -1202,7 +1208,7 @@ function renderBoard(){
         <div class="lb-icon">${ICONS[m]}</div>
         <div class="lb-info">
           <div class="lb-name">${m}</div>
-          <div class="lb-detail">Lv${lv.l} ${lv.name} · 🔥 ${s.streak||0}d · 🔥 ${s.viratCount||0} Virat · ⚽ ${s.messiCount||0} Messi</div>
+          <div class="lb-detail">Lv${lv.l} ${lv.name} · 🔥 ${s.streak||0}d · 🔥 ${viratCount} Virat · ⚽ ${messiCount} Messi</div>
         </div>
         <div style="text-align:right;flex-shrink:0;">
           <div class="lb-xpval">${xp||0}</div>
