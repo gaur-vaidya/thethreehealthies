@@ -513,6 +513,7 @@ const LEVELS = [
 const VIRAT_XP = 50;
 const MESSI_XP = 50;
 const ND_BONUS = 5;
+const MC_RTDB = 'https://mission-clock-default-rtdb.asia-southeast1.firebasedatabase.app';
 
 // ── State ─────────────────────────────────────────────────────────────────────
 const SK = 't3h_v1';
@@ -692,6 +693,7 @@ function applyLog(catId,foodName,xp){
   }
   const nb=checkBadges(who);
   if(nb.length) setTimeout(()=>nb.forEach(b=>toast(`🎖️ Badge Unlocked: ${b.name}!`)),900);
+  pushHealthToMissionClock(who,dateStr);
   writeCache();
 }
 
@@ -892,6 +894,7 @@ function toggleMsn(msnId){
     }
     const nb=checkBadges(who); if(nb.length) setTimeout(()=>nb.forEach(b=>toast(`🎖️ ${b.name} badge unlocked!`)),900);
   }
+  pushHealthToMissionClock(who,dateStr);
   writeCache(); renderAll(); renderBonusOv();
 }
 
@@ -1274,6 +1277,16 @@ function renderBadgesSection(m){
     h+=`</div>`;
   });
   return h;
+}
+
+function pushHealthToMissionClock(member, dateStr){
+  const log=cache.logs?.[dateStr]?.[member];
+  if(!log) return;
+  fetch(`${MC_RTDB}/health/${dateStr}/${member}.json`,{
+    method:'PUT',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({virat:log.virat||false,messi:log.messi||false})
+  }).catch(e=>console.warn('[MissionClock] push failed:',e));
 }
 
 function recomputeStats(m){
