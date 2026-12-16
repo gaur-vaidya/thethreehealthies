@@ -694,6 +694,7 @@ function applyLog(catId,foodName,xp){
   const nb=checkBadges(who);
   if(nb.length) setTimeout(()=>nb.forEach(b=>toast(`🎖️ Badge Unlocked: ${b.name}!`)),900);
   pushHealthToMissionClock(who,dateStr);
+  pushTodayToMissionClock(who);
   writeCache();
 }
 
@@ -895,6 +896,7 @@ function toggleMsn(msnId){
     const nb=checkBadges(who); if(nb.length) setTimeout(()=>nb.forEach(b=>toast(`🎖️ ${b.name} badge unlocked!`)),900);
   }
   pushHealthToMissionClock(who,dateStr);
+  pushTodayToMissionClock(who);
   writeCache(); renderAll(); renderBonusOv();
 }
 
@@ -963,6 +965,7 @@ function listenFS(){
     MEMBERS.forEach(m=>{const nb=checkBadges(m);if(nb.length)anyNew=true;});
     if(anyNew) writeCache();
     renderAll();
+    MEMBERS.forEach(m=>pushTodayToMissionClock(m));
   },()=>document.getElementById('liveDot').classList.remove('on'));
 }
 
@@ -1287,6 +1290,31 @@ function pushHealthToMissionClock(member, dateStr){
     headers:{'Content-Type':'application/json'},
     body:JSON.stringify({virat:log.virat||false,messi:log.messi||false})
   }).catch(e=>console.warn('[MissionClock] push failed:',e));
+}
+
+function pushTodayToMissionClock(member){
+  const dateStr=today();
+  const log=cache.logs?.[dateStr]?.[member]||{};
+  const st=cache.stats?.[member]||{};
+  const cats=log.cats||{};
+  fetch(`${MC_RTDB}/health/today/${member}.json`,{
+    method:'PUT',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({
+      xp:log.totalXP||0,
+      streak:st.streak||0,
+      cats:{
+        fruits:     !!(cats.fruits?.logged),
+        greenVeg:   !!(cats.greenVeg?.logged),
+        otherVeg:   !!(cats.otherVeg?.logged),
+        protein:    !!(cats.protein?.logged),
+        dairy:      !!(cats.dairy?.logged),
+        nutsSeeds:  !!(cats.nutsSeeds?.logged),
+        wholeGrains:!!(cats.wholeGrains?.logged),
+        water:      !!(cats.water?.logged),
+      }
+    })
+  }).catch(e=>console.warn('[MissionClock] today push failed:',e));
 }
 
 function recomputeStats(m){
